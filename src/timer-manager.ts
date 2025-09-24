@@ -3,13 +3,13 @@ import { TimerEvent, TimerCallback, WebhookConfig, KafkaConfig } from './types';
 import { TimeUtils } from './time-utils';
 import { CallbackExecutor } from './callback-executor';
 
-export interface TimerManagerConfig {
+export interface LightningTimerConfig {
   tickRate?: number;
   maxConcurrentCallbacks?: number;
   enableLogging?: boolean;
 }
 
-export class TimerManager {
+export class LightningTimer {
   private queue: PriorityQueue<TimerEvent>;
   private running: boolean = false;
   private tickRate: number;
@@ -22,7 +22,7 @@ export class TimerManager {
   private executor: CallbackExecutor;
   private idCounter: number = 0;
 
-  constructor(config: TimerManagerConfig = {}) {
+  constructor(config: LightningTimerConfig = {}) {
     this.tickRate = config.tickRate || 1;
     this.maxConcurrentCallbacks = config.maxConcurrentCallbacks || 100;
     this.enableLogging = config.enableLogging || false;
@@ -40,9 +40,17 @@ export class TimerManager {
     return `timer_${Date.now()}_${this.idCounter++}`;
   }
 
-  scheduleTimer(delayMs: number, callback: TimerCallback, metadata?: any): string {
+  scheduleAt(timestampMs: number | bigint, callback: TimerCallback, metadata?: any): string {
     const id = this.generateId();
-    const scheduledAt = TimeUtils.addMillisToNano(TimeUtils.getCurrentTimeNano(), delayMs);
+    let scheduledAt: bigint;
+
+    if (typeof timestampMs === 'bigint') {
+      // Input is nanosecond timestamp
+      scheduledAt = timestampMs;
+    } else {
+      // Input is millisecond timestamp
+      scheduledAt = TimeUtils.millisToNano(timestampMs);
+    }
 
     const event: TimerEvent = {
       id,
@@ -56,22 +64,45 @@ export class TimerManager {
     this.queue.enqueue(event);
 
     if (this.enableLogging) {
-      console.log(`Timer ${id} scheduled for ${delayMs}ms from now`);
+      const nowNano = TimeUtils.getCurrentTimeNano();
+      const delayMs = TimeUtils.nanoToMillis(scheduledAt - nowNano);
+      console.log(`Timer ${id} scheduled for ${new Date(Number(scheduledAt / 1000000n)).toISOString()} (${delayMs}ms from now)`);
     }
 
     return id;
   }
 
-  scheduleWebhook(delayMs: number, config: WebhookConfig, metadata?: any): string {
-    return this.scheduleTimer(delayMs, { type: 'webhook', webhook: config }, metadata);
+  scheduleWebhookAt(timestampMs: number | bigint, config: WebhookConfig, metadata?: any): string {
+    return this.scheduleAt(timestampMs, { type: 'webhook', webhook: config }, metadata);
   }
 
-  scheduleKafkaMessage(delayMs: number, config: KafkaConfig, metadata?: any): string {
-    return this.scheduleTimer(delayMs, { type: 'kafka', kafka: config }, metadata);
+  scheduleKafkaAt(timestampMs: number | bigint, config: KafkaConfig, metadata?: any): string {
+    return this.scheduleAt(timestampMs, { type: 'kafka', kafka: config }, metadata);
+  }
+
+  scheduleFunctionAt(timestampMs: number | bigint, fn: () => void | Promise<void>, metadata?: any): string {
+    return this.scheduleAt(timestampMs, { type: 'function', function: fn }, metadata);
+  }
+
+  // Convenience methods with delay in ms
+  schedule(delayMs: number, callback: TimerCallback, metadata?: any): string {
+    const timestampMs = Date.now() + delayMs;
+    return this.scheduleAt(timestampMs, callback, metadata);
+  }
+
+  scheduleWebhook(delayMs: number, config: WebhookConfig, metadata?: any): string {
+    const timestampMs = Date.now() + delayMs;
+    return this.scheduleWebhookAt(timestampMs, config, metadata);
+  }
+
+  scheduleKafka(delayMs: number, config: KafkaConfig, metadata?: any): string {
+    const timestampMs = Date.now() + delayMs;
+    return this.scheduleKafkaAt(timestampMs, config, metadata);
   }
 
   scheduleFunction(delayMs: number, fn: () => void | Promise<void>, metadata?: any): string {
-    return this.scheduleTimer(delayMs, { type: 'function', function: fn }, metadata);
+    const timestampMs = Date.now() + delayMs;
+    return this.scheduleFunctionAt(timestampMs, fn, metadata);
   }
 
   private async processTimers(): Promise<void> {
@@ -139,7 +170,7 @@ export class TimerManager {
 
   start(): void {
     if (this.running) {
-      throw new Error('TimerManager is already running');
+      throw new Error('LightningTimer is already running');
     }
 
     this.running = true;
@@ -157,7 +188,7 @@ export class TimerManager {
     this.intervalId = setInterval(gameLoop, this.tickRate);
 
     if (this.enableLogging) {
-      console.log(`TimerManager started with tick rate: ${this.tickRate}ms`);
+      console.log(`LightningTimer started with tick rate: ${this.tickRate}ms`);
     }
   }
 
@@ -170,7 +201,7 @@ export class TimerManager {
     }
 
     if (this.enableLogging) {
-      console.log('TimerManager stopped');
+      console.log('LightningTimer stopped');
     }
   }
 

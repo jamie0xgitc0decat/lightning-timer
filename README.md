@@ -1,4 +1,4 @@
-# Lightning Timer
+# ⚡ Lightning Timer
 
 High-performance TypeScript library for managing large volumes of timers with nanosecond precision. Features a priority queue-based implementation with support for webhooks, Kafka messages, and custom function callbacks.
 
@@ -21,36 +21,49 @@ npm install lightning-timer
 ## Quick Start
 
 ```typescript
-import { TimerManager } from 'lightning-timer';
+import { LightningTimer } from 'lightning-timer';
 
-const manager = new TimerManager({
+const timer = new LightningTimer({
   tickRate: 1,  // Check timers every 1ms
   maxConcurrentCallbacks: 100,
   enableLogging: true
 });
 
-// Schedule a simple function
-manager.scheduleFunction(100, () => {
+// Schedule using UTC timestamp (milliseconds)
+const futureTime = Date.now() + 5000; // 5 seconds from now
+timer.scheduleFunctionAt(futureTime, () => {
   console.log('Timer executed!');
 });
 
-// Schedule a webhook
-manager.scheduleWebhook(500, {
-  url: 'https://api.example.com/webhook',
-  method: 'POST',
-  body: { message: 'Timer triggered' }
+// Schedule using nanosecond timestamp (BigInt)
+const nanoTime = BigInt(Date.now()) * 1000000n + 100000000n; // 100ms from now in nanoseconds
+timer.scheduleFunctionAt(nanoTime, () => {
+  console.log('Precise timer executed!');
 });
 
-// Start the timer manager
-manager.start();
+// Or use convenience methods with delay in ms
+timer.scheduleFunction(100, () => {
+  console.log('Timer after 100ms!');
+});
+
+// Schedule a webhook at specific time
+const webhookTime = new Date('2025-01-26T10:00:00Z').getTime();
+timer.scheduleWebhookAt(webhookTime, {
+  url: 'https://api.example.com/webhook',
+  method: 'POST',
+  body: { message: 'Scheduled webhook' }
+});
+
+// Start the timer
+timer.start();
 ```
 
 ## API Reference
 
-### TimerManager
+### LightningTimer
 
 ```typescript
-const manager = new TimerManager({
+const timer = new LightningTimer({
   tickRate?: number;              // Game loop tick rate in ms (default: 1)
   maxConcurrentCallbacks?: number; // Max concurrent executions (default: 100)
   enableLogging?: boolean;         // Enable debug logging (default: false)
@@ -59,18 +72,26 @@ const manager = new TimerManager({
 
 ### Scheduling Methods
 
+#### Schedule at specific UTC timestamp:
 ```typescript
-// Schedule with custom callback object
-manager.scheduleTimer(delayMs: number, callback: TimerCallback, metadata?: any): string;
+// Using millisecond timestamp (number)
+timer.scheduleAt(timestampMs: number, callback: TimerCallback, metadata?: any): string;
+timer.scheduleFunctionAt(timestampMs: number, fn: () => void | Promise<void>, metadata?: any): string;
+timer.scheduleWebhookAt(timestampMs: number, config: WebhookConfig, metadata?: any): string;
+timer.scheduleKafkaAt(timestampMs: number, config: KafkaConfig, metadata?: any): string;
 
-// Schedule webhook call
-manager.scheduleWebhook(delayMs: number, config: WebhookConfig, metadata?: any): string;
+// Using nanosecond timestamp (bigint)
+const nanoTime = BigInt(Date.now()) * 1000000n;
+timer.scheduleAt(nanoTime, callback, metadata): string;
+```
 
-// Schedule Kafka message
-manager.scheduleKafkaMessage(delayMs: number, config: KafkaConfig, metadata?: any): string;
-
-// Schedule function execution
-manager.scheduleFunction(delayMs: number, fn: () => void | Promise<void>, metadata?: any): string;
+#### Schedule with delay (convenience methods):
+```typescript
+// Schedule with delay in milliseconds from now
+timer.schedule(delayMs: number, callback: TimerCallback, metadata?: any): string;
+timer.scheduleFunction(delayMs: number, fn: () => void | Promise<void>, metadata?: any): string;
+timer.scheduleWebhook(delayMs: number, config: WebhookConfig, metadata?: any): string;
+timer.scheduleKafka(delayMs: number, config: KafkaConfig, metadata?: any): string;
 ```
 
 ### Kafka Configuration
@@ -106,8 +127,11 @@ npm run example:stress   # Stress test with 10,000 timers
 The library can handle 10,000+ timers efficiently:
 
 ```typescript
+// Schedule 10,000 timers at specific timestamps
+const baseTime = Date.now();
 for (let i = 0; i < 10000; i++) {
-  manager.scheduleFunction(Math.random() * 1000, () => {
+  const executeAt = baseTime + Math.random() * 1000;
+  timer.scheduleFunctionAt(executeAt, () => {
     // Timer callback
   });
 }
