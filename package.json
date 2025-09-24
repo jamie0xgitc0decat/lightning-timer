@@ -1,0 +1,27 @@
+{
+  "name": "lightning-timer",
+  "version": "1.0.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node",
+    "example:basic": "ts-node examples/basic-usage.ts",
+    "example:webhook": "ts-node examples/webhook-example.ts",
+    "example:stress": "ts-node examples/stress-test.ts",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": ["timer", "nanosecond", "priority-queue", "webhook", "kafka", "high-performance"],
+  "author": "jamie0xgitc0decat <jamie0xgitc0decat@users.noreply.github.com>",
+  "license": "MIT",
+  "description": "High-performance in-memory timer library with nanosecond precision for handling large volumes of timers",
+  "devDependencies": {
+    "@types/node": "^24.5.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.2"
+  },
+  "dependencies": {
+    "axios": "^1.12.2",
+    "kafkajs": "^2.2.4"
+  }
+}
